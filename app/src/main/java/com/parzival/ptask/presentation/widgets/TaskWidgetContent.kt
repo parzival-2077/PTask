@@ -1,0 +1,140 @@
+package com.parzival.ptask.presentation.widgets
+
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
+import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.appwidget.components.CircleIconButton
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.background
+import androidx.glance.color.ColorProvider
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
+import com.parzival.ptask.MainActivity
+import com.parzival.ptask.R
+import com.parzival.ptask.presentation.screen.DateFormatter
+import com.parzival.ptask.presentation.widgets.TaskWidgetKeys.Prefs.tasksListPK
+import com.parzival.ptask.presentation.widgets.TaskWidgetKeys.taskIdParam
+
+@Composable
+fun TaskWidgetContent(prefs: Preferences) {
+    val tasksRaw = prefs[tasksListPK].orEmpty()
+    val allTasks = tasksRaw.deserializeTasks()
+    val activeTasks = allTasks.filter { !it.isCompleted }.take(4) // максимум 4 задачи для 2x2
+
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(ImageProvider(R.drawable.widget_background))
+            .appWidgetBackground()
+            .cornerRadius(24.dp)
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "PTask",
+                modifier = GlanceModifier.defaultWeight(),
+                style = TextStyle(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = ColorProvider(day = Color(0xFF1C1B1F), night = Color.White)
+                )
+            )
+            Image(
+                provider = ImageProvider(R.drawable.add_24dp),
+                contentDescription = "Add task",
+                modifier = GlanceModifier
+                    .size(24.dp)
+                    .clickable(
+                        actionStartActivity<MainActivity>(
+                            parameters = actionParametersOf(
+                                ActionParameters.Key<Boolean>("open_add_task") to true
+                            )
+                        )
+                    )
+            )
+        }
+
+        Spacer(GlanceModifier.height(8.dp))
+
+        if (activeTasks.isEmpty()) {
+            Text(
+                text = "Нет активных задач",
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    color = ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB))
+                )
+            )
+        } else {
+            activeTasks.forEach { task ->
+                Row(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp)
+                        .clickable(
+                            actionStartActivity<MainActivity>(
+                                parameters = actionParametersOf(taskIdParam to task.id)
+                            )
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Иконка кружка
+                    Image(
+                        provider = ImageProvider(R.drawable.circle_24dp),
+                        contentDescription = null,
+                        modifier = GlanceModifier.size(14.dp)
+                    )
+                    Spacer(GlanceModifier.size(6.dp))
+                    Column {
+                        Text(
+                            text = task.title,
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                color = ColorProvider(day = Color(0xFF1C1B1F), night = Color.White)
+                            )
+                        )
+                        task.deadline?.let { deadline ->
+                            Text(
+                                text = DateFormatter.formatTimestamp(deadline, task.hasTime),
+                                maxLines = 1,
+                                style = TextStyle(
+                                    fontSize = 10.sp,
+                                    color = ColorProvider(day = Color(0xFF888888), night = Color(0xFFAAAAAA))
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
