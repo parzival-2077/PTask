@@ -69,7 +69,8 @@ fun TaskWidgetContent(prefs: Preferences) {
                 modifier = GlanceModifier.defaultWeight(),
                 style = TextStyle(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    color = ColorProvider(day = Color(0xFF1C1B1F), night = Color.White)
                 )
             )
             Box(
@@ -104,7 +105,8 @@ fun TaskWidgetContent(prefs: Preferences) {
             Text(
                 text = "Нет активных задач",
                 style = TextStyle(
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    color = ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB))
                 )
             )
         } else {
@@ -143,7 +145,10 @@ fun TaskWidgetContent(prefs: Preferences) {
                             Text(
                                 text = DateFormatter.formatTimestamp(deadline, task.hasTime),
                                 maxLines = 1,
-                                style = TextStyle(fontSize = 12.sp)
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    color = ColorProvider(day = Color(0xFF888888), night = Color(0xFFAAAAAA))
+                                )
                             )
                         }
                     }
