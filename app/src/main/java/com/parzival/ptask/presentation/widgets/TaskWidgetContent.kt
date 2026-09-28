@@ -1,8 +1,11 @@
 package com.parzival.ptask.presentation.widgets
 
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -17,10 +20,12 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.components.CircleIconButton
+import androidx.glance.appwidget.components.FilledButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -29,6 +34,7 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -67,19 +73,30 @@ fun TaskWidgetContent(prefs: Preferences) {
                     color = ColorProvider(day = Color(0xFF1C1B1F), night = Color.White)
                 )
             )
-            Image(
-                provider = ImageProvider(R.drawable.add_24dp),
-                contentDescription = "Add task",
+            Box(
                 modifier = GlanceModifier
-                    .size(24.dp)
+                    .height(32.dp)
+                    .width(48.dp)
+                    .cornerRadius(16.dp)
+                    .background(MaterialTheme.colorScheme.onPrimary)
                     .clickable(
                         actionStartActivity<MainActivity>(
                             parameters = actionParametersOf(
                                 ActionParameters.Key<Boolean>("open_add_task") to true
                             )
                         )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "+",
+                    style = TextStyle(
+                        fontSize = 22.sp,
+                        textAlign = TextAlign.Center
                     )
-            )
+                )
+            }
+
         }
 
         Spacer(GlanceModifier.height(8.dp))
@@ -88,7 +105,7 @@ fun TaskWidgetContent(prefs: Preferences) {
             Text(
                 text = "Нет активных задач",
                 style = TextStyle(
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     color = ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB))
                 )
             )
@@ -105,11 +122,13 @@ fun TaskWidgetContent(prefs: Preferences) {
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Иконка кружка
+
                     Image(
                         provider = ImageProvider(R.drawable.circle_24dp),
                         contentDescription = null,
-                        modifier = GlanceModifier.size(14.dp)
+                        modifier = GlanceModifier
+                            .size(14.dp)
+
                     )
                     Spacer(GlanceModifier.size(6.dp))
                     Column {
@@ -126,10 +145,7 @@ fun TaskWidgetContent(prefs: Preferences) {
                             Text(
                                 text = DateFormatter.formatTimestamp(deadline, task.hasTime),
                                 maxLines = 1,
-                                style = TextStyle(
-                                    fontSize = 10.sp,
-                                    color = ColorProvider(day = Color(0xFF888888), night = Color(0xFFAAAAAA))
-                                )
+                                style = TextStyle(fontSize = 12.sp)
                             )
                         }
                     }
