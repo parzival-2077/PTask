@@ -69,8 +69,7 @@ fun TaskWidgetContent(prefs: Preferences) {
                 modifier = GlanceModifier.defaultWeight(),
                 style = TextStyle(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = ColorProvider(day = Color(0xFF1C1B1F), night = Color.White)
+                    fontSize = 16.sp
                 )
             )
             Box(
@@ -105,8 +104,7 @@ fun TaskWidgetContent(prefs: Preferences) {
             Text(
                 text = "Нет активных задач",
                 style = TextStyle(
-                    fontSize = 14.sp,
-                    color = ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB))
+                    fontSize = 14.sp
                 )
             )
         } else {
