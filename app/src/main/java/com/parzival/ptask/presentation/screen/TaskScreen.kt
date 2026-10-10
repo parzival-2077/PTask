@@ -38,11 +38,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -73,6 +75,7 @@ fun TaskScreen(
     var taskToEdit by remember { mutableStateOf<Task?>(null) }
     var isCompletedExpanded by remember { mutableStateOf(false) }
     var showDeleteCompletedDialog by remember { mutableStateOf(false) }
+
 
     Scaffold(
         topBar = {
@@ -108,7 +111,6 @@ fun TaskScreen(
                     taskToEdit = null
                     showBottomSheet = true
                 },
-                shape = RoundedCornerShape(16.dp),
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
@@ -427,24 +429,25 @@ fun TaskCard(
                 )
 
                 task.deadline?.let { deadline ->
+                    val urgency = getDeadlineUrgency(deadline)
+                    val color = deadlineColor(urgency, task.isCompleted)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
+                            modifier = Modifier.size(14.dp),
                             painter = painterResource(R.drawable.time_24dp),
                             contentDescription = "Calendar",
-                            modifier = Modifier.size(14.dp)
+                            tint = color
                         )
                         Text(
+                            modifier = Modifier.padding(top = 2.dp),
                             text = DateFormatter.formatTimestamp(deadline, task.hasTime),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (task.isCompleted)
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                            else
-                                MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp)
+                            color = color
+
                         )
                     }
                 }

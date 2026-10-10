@@ -1,9 +1,12 @@
 package com.parzival.ptask.presentation.widgets
 
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.TextUnit
@@ -39,9 +42,14 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import com.parzival.ptask.MainActivity
 import com.parzival.ptask.R
 import com.parzival.ptask.presentation.screen.DateFormatter
+import com.parzival.ptask.presentation.screen.deadlineColor
+import com.parzival.ptask.presentation.screen.deadlineColorDay
+import com.parzival.ptask.presentation.screen.deadlineColorNight
+import com.parzival.ptask.presentation.screen.getDeadlineUrgency
 import com.parzival.ptask.presentation.widgets.TaskWidgetKeys.Prefs.tasksListPK
 import com.parzival.ptask.presentation.widgets.TaskWidgetKeys.taskIdParam
 
@@ -54,7 +62,8 @@ fun TaskWidgetContent(prefs: Preferences) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ImageProvider(R.drawable.widget_background))
+            .background(ColorProvider(day = Color(0xFFD4D4D4), night = Color(0xFF2B2B2B)))
+            //.background(ImageProvider(day = R.drawable.widget_backgound_day, night = R.drawable.widget_background))
             .appWidgetBackground()
             .cornerRadius(24.dp)
             .padding(12.dp),
@@ -78,7 +87,7 @@ fun TaskWidgetContent(prefs: Preferences) {
                     .height(32.dp)
                     .width(48.dp)
                     .cornerRadius(16.dp)
-                    .background(MaterialTheme.colorScheme.onPrimary)
+                    .background(MaterialTheme.colorScheme.onSecondary)
                     .clickable(
                         actionStartActivity<MainActivity>(
                             parameters = actionParametersOf(
@@ -102,13 +111,26 @@ fun TaskWidgetContent(prefs: Preferences) {
         Spacer(GlanceModifier.height(8.dp))
 
         if (activeTasks.isEmpty()) {
-            Text(
-                text = "Нет активных задач",
-                style = TextStyle(
-                    fontSize = 14.sp,
-                    color = ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB))
+            Column(
+                modifier = GlanceModifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(GlanceModifier.height(32.dp))
+                Image(
+                    modifier = GlanceModifier.size(32.dp),
+                    provider = ImageProvider(R.drawable.check_circle_24dp),
+                    contentDescription = null,
+                    colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB)))
                 )
-            )
+                Spacer(GlanceModifier.size(4.dp))
+                Text(
+                    text = "No tasks yet",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB))
+                    )
+                )
+            }
         } else {
             activeTasks.forEach { task ->
                 Row(
@@ -127,27 +149,32 @@ fun TaskWidgetContent(prefs: Preferences) {
                         provider = ImageProvider(R.drawable.circle_24dp),
                         contentDescription = null,
                         modifier = GlanceModifier
-                            .size(14.dp)
+                            .size(18.dp),
+                        colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB)))
 
                     )
-                    Spacer(GlanceModifier.size(6.dp))
+                    Spacer(GlanceModifier.size(8.dp))
                     Column {
                         Text(
                             text = task.title,
                             maxLines = 1,
                             style = TextStyle(
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp,
-                                color = ColorProvider(day = Color(0xFF1C1B1F), night = Color.White)
+                                fontSize = 14.sp,
+                                color = ColorProvider(day = Color(0xFF1C1B1F), night = Color(0xFFE3E4E0))
                             )
                         )
                         task.deadline?.let { deadline ->
+                            val urgency = getDeadlineUrgency(deadline)
                             Text(
                                 text = DateFormatter.formatTimestamp(deadline, task.hasTime),
                                 maxLines = 1,
                                 style = TextStyle(
                                     fontSize = 12.sp,
-                                    color = ColorProvider(day = Color(0xFF888888), night = Color(0xFFAAAAAA))
+                                    color = ColorProvider(
+                                        day = deadlineColorDay(urgency),
+                                        night = deadlineColorNight(urgency)
+                                    )
                                 )
                             )
                         }

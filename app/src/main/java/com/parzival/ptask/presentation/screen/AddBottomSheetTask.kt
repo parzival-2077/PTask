@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,6 +61,7 @@ fun AddBottomSheetTask(
     var hasTime by remember {mutableStateOf(initialHasTime)}
     var showDateTimePicker by remember { mutableStateOf(false) }
 
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -84,7 +86,8 @@ fun AddBottomSheetTask(
 
                 )
                 IconButton(
-                    onClick = {onDelete()},
+                    onClick = { onDelete() },
+                   // onClick = { onDelete() },
                     enabled = initialTitle.isNotEmpty(),
                     modifier = Modifier
                         .size(32.dp)
@@ -146,7 +149,7 @@ fun AddBottomSheetTask(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
@@ -195,6 +198,7 @@ fun AddBottomSheetTask(
             onDismiss = { showDateTimePicker = false }
         )
     }
+
 }
 
 
