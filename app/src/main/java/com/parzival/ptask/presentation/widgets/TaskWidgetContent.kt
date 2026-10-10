@@ -25,6 +25,8 @@ import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.components.FilledButton
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
@@ -57,13 +59,12 @@ import com.parzival.ptask.presentation.widgets.TaskWidgetKeys.taskIdParam
 fun TaskWidgetContent(prefs: Preferences) {
     val tasksRaw = prefs[tasksListPK].orEmpty()
     val allTasks = tasksRaw.deserializeTasks()
-    val activeTasks = allTasks.filter { !it.isCompleted }.take(4) // максимум 4 задачи для 2x2
+    val activeTasks = allTasks.filter { !it.isCompleted }
 
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(ColorProvider(day = Color(0xFFD4D4D4), night = Color(0xFF2B2B2B)))
-            //.background(ImageProvider(day = R.drawable.widget_backgound_day, night = R.drawable.widget_background))
             .appWidgetBackground()
             .cornerRadius(24.dp)
             .padding(12.dp),
@@ -132,51 +133,54 @@ fun TaskWidgetContent(prefs: Preferences) {
                 )
             }
         } else {
-            activeTasks.forEach { task ->
-                Row(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp)
-                        .clickable(
-                            actionStartActivity<MainActivity>(
-                                parameters = actionParametersOf(taskIdParam to task.id)
-                            )
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Image(
-                        provider = ImageProvider(R.drawable.circle_24dp),
-                        contentDescription = null,
+            LazyColumn(
+                modifier = GlanceModifier.fillMaxSize()
+            ) {
+                items(activeTasks) { task ->
+                    Row(
                         modifier = GlanceModifier
-                            .size(18.dp),
-                        colorFilter = androidx.glance.ColorFilter.tint(ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB)))
-
-                    )
-                    Spacer(GlanceModifier.size(8.dp))
-                    Column {
-                        Text(
-                            text = task.title,
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
-                                color = ColorProvider(day = Color(0xFF1C1B1F), night = Color(0xFFE3E4E0))
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .clickable(
+                                actionStartActivity<MainActivity>(
+                                    parameters = actionParametersOf(taskIdParam to task.id)
+                                )
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.circle_24dp),
+                            contentDescription = null,
+                            modifier = GlanceModifier.size(18.dp),
+                            colorFilter = androidx.glance.ColorFilter.tint(
+                                ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB))
                             )
                         )
-                        task.deadline?.let { deadline ->
-                            val urgency = getDeadlineUrgency(deadline)
+                        Spacer(GlanceModifier.size(8.dp))
+                        Column {
                             Text(
-                                text = DateFormatter.formatTimestamp(deadline, task.hasTime),
+                                text = task.title,
                                 maxLines = 1,
                                 style = TextStyle(
-                                    fontSize = 12.sp,
-                                    color = ColorProvider(
-                                        day = deadlineColorDay(urgency),
-                                        night = deadlineColorNight(urgency)
-                                    )
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                    color = ColorProvider(day = Color(0xFF1C1B1F), night = Color(0xFFE3E4E0))
                                 )
                             )
+                            task.deadline?.let { deadline ->
+                                val urgency = getDeadlineUrgency(deadline)
+                                Text(
+                                    text = DateFormatter.formatTimestamp(deadline, task.hasTime),
+                                    maxLines = 1,
+                                    style = TextStyle(
+                                        fontSize = 12.sp,
+                                        color = ColorProvider(
+                                            day = deadlineColorDay(urgency),
+                                            night = deadlineColorNight(urgency)
+                                        )
+                                    )
+                                )
+                            }
                         }
                     }
                 }
