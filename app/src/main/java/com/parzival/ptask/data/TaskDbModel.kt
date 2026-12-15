@@ -1,5 +1,6 @@
 package com.parzival.ptask.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -11,5 +12,7 @@ data class TaskDbModel(
     val title: String,
     val isCompleted: Boolean,
     val deadline: Long? = null,
-    val hasTime: Boolean = true
+    val hasTime: Boolean = true,
+    @ColumnInfo(defaultValue = "0")
+    val sortOrder: Long = 0
 )

@@ -9,7 +9,9 @@ class AddTaskUseCase (
         hasTime: Boolean
     ) {
         repository.addTask(
-            title = title,
+            title = title.trim().replaceFirstChar {
+                it.titlecase()
+            },
             isCompleted = false,
             deadline = deadline,
             hasTime = hasTime

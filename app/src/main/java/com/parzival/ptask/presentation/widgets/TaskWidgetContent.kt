@@ -1,20 +1,13 @@
 package com.parzival.ptask.presentation.widgets
 
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.ActionParameters
@@ -22,8 +15,6 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.components.CircleIconButton
-import androidx.glance.appwidget.components.FilledButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
@@ -42,13 +33,10 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.parzival.ptask.MainActivity
 import com.parzival.ptask.R
 import com.parzival.ptask.presentation.screen.DateFormatter
-import com.parzival.ptask.presentation.screen.deadlineColor
 import com.parzival.ptask.presentation.screen.deadlineColorDay
 import com.parzival.ptask.presentation.screen.deadlineColorNight
 import com.parzival.ptask.presentation.screen.getDeadlineUrgency
@@ -88,7 +76,12 @@ fun TaskWidgetContent(prefs: Preferences) {
                     .height(32.dp)
                     .width(48.dp)
                     .cornerRadius(16.dp)
-                    .background(MaterialTheme.colorScheme.onSecondary)
+                    .background(
+                        ColorProvider(
+                            day = Color(0xFFFFFFFF),
+                            night = Color(0xFF424242)
+                        )
+                    )
                     .clickable(
                         actionStartActivity<MainActivity>(
                             parameters = actionParametersOf(
@@ -98,15 +91,18 @@ fun TaskWidgetContent(prefs: Preferences) {
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "+",
-                    style = TextStyle(
-                        fontSize = 22.sp,
-                        textAlign = TextAlign.Center
+                Image(
+                    provider = ImageProvider(R.drawable.add_24dp),
+                    contentDescription = "Add task",
+                    modifier = GlanceModifier.size(24.dp),
+                    colorFilter = androidx.glance.ColorFilter.tint(
+                        ColorProvider(
+                            day = Color(0xFF1C1B1F),
+                            night = Color.White
+                        )
                     )
                 )
             }
-
         }
 
         Spacer(GlanceModifier.height(8.dp))

@@ -11,5 +11,6 @@ interface TasksRepository {
     suspend fun getTask(taskId: Int): Task
     suspend fun switchTaskStatus(taskId: Int)
     suspend fun deleteCompletedTasks()
+    suspend fun reorderTasks(ids: List<Int>)
 
 }

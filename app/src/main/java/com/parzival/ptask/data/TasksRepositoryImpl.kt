@@ -2,6 +2,7 @@ package com.parzival.ptask.data
 
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.room.withTransaction
 import com.parzival.ptask.domain.Task
 import com.parzival.ptask.domain.TasksRepository
 import com.parzival.ptask.presentation.widgets.syncTasksToWidget
@@ -23,9 +24,24 @@ class TasksRepositoryImpl private constructor(context: Context): TasksRepository
     }
 
 
-    override suspend fun addTask(title: String, isCompleted: Boolean, deadline: Long?, hasTime: Boolean) {
-        val taskDbModel = TaskDbModel(0, title, isCompleted, deadline, hasTime)
-        tasksDao.addTask(taskDbModel)
+    override suspend fun addTask(
+        title: String,
+        isCompleted: Boolean,
+        deadline: Long?,
+        hasTime: Boolean
+    ) {
+        tasksDatabase.withTransaction {
+            val taskDbModel = TaskDbModel(
+                0,
+                title,
+                isCompleted,
+                deadline,
+                hasTime,
+                tasksDao.nextSortOrder()
+            )
+
+            tasksDao.addTask(taskDbModel)
+        }
 
         syncWidget()
     }
@@ -60,6 +76,20 @@ class TasksRepositoryImpl private constructor(context: Context): TasksRepository
 
     override suspend fun switchTaskStatus(taskId: Int) {
         tasksDao.switchTaskStatus(taskId)
+        syncWidget()
+    }
+
+    override suspend fun reorderTasks(ids: List<Int>) {
+        tasksDatabase.withTransaction {
+            val current = tasksDao.getActiveIds()
+            val valid = ids.distinct().filter { it in current }
+            val ordered = valid + current.filterNot { it in valid }
+
+            ordered.forEachIndexed { index, id ->
+                tasksDao.updateSortOrder(id, index.toLong())
+            }
+        }
+
         syncWidget()
     }
 

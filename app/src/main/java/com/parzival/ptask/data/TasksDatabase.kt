@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [TaskDbModel::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class TasksDatabase : RoomDatabase() {
@@ -28,6 +28,31 @@ abstract class TasksDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE tasks ADD COLUMN sortOrder INTEGER NOT NULL DEFAULT 0"
+                )
+
+                db.query(
+                    "SELECT id FROM tasks ORDER BY isCompleted ASC, deadline IS NULL, deadline ASC, id ASC"
+                ).use { cursor ->
+                    val ids = mutableListOf<Int>()
+
+                    while (cursor.moveToNext()) {
+                        ids.add(cursor.getInt(0))
+                    }
+
+                    ids.forEachIndexed { index, id ->
+                        db.execSQL(
+                            "UPDATE tasks SET sortOrder = ? WHERE id = ?",
+                            arrayOf(index.toLong(), id)
+                        )
+                    }
+                }
+            }
+        }
+
         fun getInstance(context: Context): TasksDatabase {
             return instance ?: synchronized(LOCK) {
                 instance ?: Room.databaseBuilder(
@@ -35,7 +60,7 @@ abstract class TasksDatabase : RoomDatabase() {
                     TasksDatabase::class.java,
                     "tasks.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

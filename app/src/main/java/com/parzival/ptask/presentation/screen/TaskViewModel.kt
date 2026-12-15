@@ -4,12 +4,12 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.parzival.ptask.data.TasksRepositoryImpl
-import com.parzival.ptask.data.TestTasksRepository
 import com.parzival.ptask.domain.AddTaskUseCase
 import com.parzival.ptask.domain.DeleteCompletedTasksUseCase
 import com.parzival.ptask.domain.DeleteTaskUseCase
 import com.parzival.ptask.domain.EditTaskUseCase
 import com.parzival.ptask.domain.GetAllTasksUseCase
+import com.parzival.ptask.domain.ReorderTasksUseCase
 import com.parzival.ptask.domain.SwitchTaskStatusUseCase
 import com.parzival.ptask.domain.Task
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +28,7 @@ class TaskViewModel(context: Context) : ViewModel() {
     private val addTaskUseCase = AddTaskUseCase(repository)
     private val editTaskUseCase = EditTaskUseCase(repository)
     private val deleteCompletedTasksUseCase = DeleteCompletedTasksUseCase(repository)
+    private val reorderTasksUseCase = ReorderTasksUseCase(repository)
 
     private val deletedTaskUseCase = DeleteTaskUseCase(repository)
     private val query = MutableStateFlow("")
@@ -71,6 +72,8 @@ class TaskViewModel(context: Context) : ViewModel() {
                 is TaskCommand.DeletedTask -> {
                     deletedTaskUseCase(command.taskId)
                 }
+                is TaskCommand.ReorderTasks ->
+                    reorderTasksUseCase(command.ids)
 
             }
         }
@@ -84,6 +87,7 @@ sealed interface TaskCommand {
     data class EditTask(val task: Task) : TaskCommand
     data object DeleteCompletedTasks : TaskCommand
     data class DeletedTask(val taskId: Int): TaskCommand
+    data class ReorderTasks(val ids: List<Int>) : TaskCommand
 }
 
 data class TaskScreenState(

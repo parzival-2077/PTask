@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TasksDao {
-    @Query("SELECT * FROM tasks ORDER BY isCompleted ASC, deadline IS NULL, deadline ASC")
+    @Query("SELECT * FROM tasks ORDER BY isCompleted ASC, sortOrder ASC, id ASC")
     fun getAllTasks(): Flow<List<TaskDbModel>>
 
     @Query("SELECT * FROM tasks WHERE id == :taskId")
@@ -31,5 +31,14 @@ interface TasksDao {
 
     @Query("DELETE FROM tasks WHERE isCompleted = 1")
     suspend fun deleteCompletedTasks()
+
+    @Query("SELECT id FROM tasks WHERE isCompleted = 0 ORDER BY sortOrder, id")
+    suspend fun getActiveIds(): List<Int>
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM tasks")
+    suspend fun nextSortOrder(): Long
+
+    @Query("UPDATE tasks SET sortOrder = :position WHERE id = :id AND isCompleted = 0")
+    suspend fun updateSortOrder(id: Int, position: Long)
 
 }
