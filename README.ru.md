@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/ptask-icon.png" width="112" alt="PTask icon" />
+<img width="112" height="112" alt="ptask-icon" src="https://github.com/user-attachments/assets/8f7bc74f-46ea-4ef3-96e9-f1afc629cc28" />
   <h1>PTask</h1>
   <p><a href="README.md">English</a> | <b>Русский</b></p>
   <p>Минималистичный нативный менеджер задач для Android.</p>
