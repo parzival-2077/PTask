@@ -11,6 +11,14 @@ interface TasksDao {
     @Query("SELECT * FROM tasks ORDER BY isCompleted ASC, sortOrder ASC, id ASC")
     fun getAllTasks(): Flow<List<TaskDbModel>>
 
+    @androidx.room.Transaction
+    @Query("SELECT * FROM tasks ORDER BY isCompleted ASC, sortOrder ASC, id ASC")
+    fun getTasksWithSubtasks(): Flow<List<TaskWithSubtasks>>
+
+    @androidx.room.Transaction
+    @Query("SELECT * FROM tasks WHERE id = :taskId")
+    suspend fun getTaskWithSubtasks(taskId: Int): TaskWithSubtasks
+
     @Query("SELECT * FROM tasks WHERE id == :taskId")
     suspend fun getTask(taskId: Int): TaskDbModel
 
@@ -20,8 +28,11 @@ interface TasksDao {
     @Query("UPDATE tasks SET isCompleted = NOT isCompleted WHERE id = :taskId")
     suspend fun switchTaskStatus(taskId: Int)
 
+    @Query("UPDATE tasks SET isCompleted = 1 WHERE id = :taskId")
+    suspend fun completeTask(taskId: Int)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun addTask(taskDbModel: TaskDbModel)
+    suspend fun addTask(taskDbModel: TaskDbModel): Long
 
     @Query("UPDATE tasks SET title = :title, deadline = :deadline, hasTime = :hasTime WHERE id = :taskId")
     suspend fun updateTask(taskId: Int, title: String, deadline: Long?, hasTime: Boolean)

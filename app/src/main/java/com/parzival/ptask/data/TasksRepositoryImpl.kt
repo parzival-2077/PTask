@@ -1,26 +1,48 @@
 package com.parzival.ptask.data
 
 import android.content.Context
-import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
 import androidx.room.withTransaction
 import com.parzival.ptask.domain.Task
+import com.parzival.ptask.domain.Subtask
 import com.parzival.ptask.domain.TasksRepository
-import com.parzival.ptask.presentation.widgets.syncTasksToWidget
+import com.parzival.ptask.presentation.widgets.TaskWidget
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class TasksRepositoryImpl private constructor(context: Context): TasksRepository {
     private val appContext = context.applicationContext
     private val tasksDatabase = TasksDatabase.getInstance(appContext)
     private val tasksDao = tasksDatabase.tasksDao()
+    private val subtasksDao = tasksDatabase.subtasksDao()
+
+    private suspend fun saveSubtasks(taskId: Int, items: List<Subtask>) {
+        val existing = subtasksDao.idsForTask(taskId).toSet()
+        val retained = items.map { it.id }.toSet()
+        existing.filterNot { it in retained }.forEach { subtasksDao.delete(taskId, it) }
+        items.forEachIndexed { index, item ->
+            if (item.id in existing) {
+                subtasksDao.update(taskId, item.id, item.title, item.isCompleted, index.toLong())
+            } else {
+                subtasksDao.insert(SubtaskDbModel(taskId = taskId, title = item.title,
+                    isCompleted = item.isCompleted, sortOrder = index.toLong()))
+            }
+        }
+    }
+
+    override suspend fun toggleSubtask(id: Int) {
+        subtasksDao.toggle(id)
+        syncWidget()
+    }
 
 
-    private val glanceManager = GlanceAppWidgetManager(appContext) //виджет
+    private suspend fun syncWidget() {
+        TaskWidget().updateAll(appContext)
+    }
 
-    private suspend fun syncWidget() { //обновление
-        val tasks = tasksDao.getAllTasks().first().toEntities()
-        glanceManager.syncTasksToWidget(appContext, tasks)
+    suspend fun completeTaskFromWidget(taskId: Int) {
+        tasksDao.completeTask(taskId)
+        syncWidget()
     }
 
 
@@ -28,7 +50,8 @@ class TasksRepositoryImpl private constructor(context: Context): TasksRepository
         title: String,
         isCompleted: Boolean,
         deadline: Long?,
-        hasTime: Boolean
+        hasTime: Boolean,
+        subtasks: List<Subtask>
     ) {
         tasksDatabase.withTransaction {
             val taskDbModel = TaskDbModel(
@@ -40,7 +63,8 @@ class TasksRepositoryImpl private constructor(context: Context): TasksRepository
                 tasksDao.nextSortOrder()
             )
 
-            tasksDao.addTask(taskDbModel)
+            val id = tasksDao.addTask(taskDbModel).toInt()
+            saveSubtasks(id, subtasks)
         }
 
         syncWidget()
@@ -57,21 +81,19 @@ class TasksRepositoryImpl private constructor(context: Context): TasksRepository
     }
 
     override suspend fun editTask(task: Task) {
-        tasksDao.updateTask(
-            taskId = task.id,
-            title = task.title,
-            deadline = task.deadline,
-            hasTime = task.hasTime
-        )
+        tasksDatabase.withTransaction {
+            tasksDao.updateTask(task.id, task.title, task.deadline, task.hasTime)
+            saveSubtasks(task.id, task.subtasks)
+        }
         syncWidget()
     }
 
     override fun getAllTasks(): Flow<List<Task>> {
-        return tasksDao.getAllTasks().map { it.toEntities() }
+        return tasksDao.getTasksWithSubtasks().map { rows -> rows.map { it.toEntity() } }
     }
 
     override suspend fun getTask(taskId: Int): Task {
-        return tasksDao.getTask(taskId).toEntity()
+        return tasksDao.getTaskWithSubtasks(taskId).toEntity()
     }
 
     override suspend fun switchTaskStatus(taskId: Int) {

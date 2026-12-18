@@ -5,5 +5,6 @@ data class Task (
     val title: String,
     val isCompleted: Boolean,
     val deadline: Long? = null,
-    val hasTime: Boolean = true
+    val hasTime: Boolean = true,
+    val subtasks: List<Subtask> = emptyList()
 )

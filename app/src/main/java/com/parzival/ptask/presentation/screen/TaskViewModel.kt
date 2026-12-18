@@ -12,6 +12,8 @@ import com.parzival.ptask.domain.GetAllTasksUseCase
 import com.parzival.ptask.domain.ReorderTasksUseCase
 import com.parzival.ptask.domain.SwitchTaskStatusUseCase
 import com.parzival.ptask.domain.Task
+import com.parzival.ptask.domain.Subtask
+import com.parzival.ptask.domain.ToggleSubtaskUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -28,6 +30,7 @@ class TaskViewModel(context: Context) : ViewModel() {
     private val addTaskUseCase = AddTaskUseCase(repository)
     private val editTaskUseCase = EditTaskUseCase(repository)
     private val deleteCompletedTasksUseCase = DeleteCompletedTasksUseCase(repository)
+    private val toggleSubtaskUseCase = ToggleSubtaskUseCase(repository)
     private val reorderTasksUseCase = ReorderTasksUseCase(repository)
 
     private val deletedTaskUseCase = DeleteTaskUseCase(repository)
@@ -61,7 +64,7 @@ class TaskViewModel(context: Context) : ViewModel() {
                     switchTaskStatusUseCase(command.taskId)
                 }
                 is TaskCommand.AddTask -> {
-                    addTaskUseCase(command.title, command.deadline, command.hasTime)
+                    addTaskUseCase(command.title, command.deadline, command.hasTime, command.subtasks)
                 }
                 is TaskCommand.EditTask -> {
                     editTaskUseCase(command.task)
@@ -72,6 +75,7 @@ class TaskViewModel(context: Context) : ViewModel() {
                 is TaskCommand.DeletedTask -> {
                     deletedTaskUseCase(command.taskId)
                 }
+                is TaskCommand.ToggleSubtask -> toggleSubtaskUseCase(command.id)
                 is TaskCommand.ReorderTasks ->
                     reorderTasksUseCase(command.ids)
 
@@ -83,10 +87,11 @@ class TaskViewModel(context: Context) : ViewModel() {
 
 sealed interface TaskCommand {
     data class SwitchTaskStatus(val taskId: Int) : TaskCommand
-    data class AddTask(val title: String, val deadline: Long?, val hasTime: Boolean) : TaskCommand
+    data class AddTask(val title: String, val deadline: Long?, val hasTime: Boolean, val subtasks: List<Subtask> = emptyList()) : TaskCommand
     data class EditTask(val task: Task) : TaskCommand
     data object DeleteCompletedTasks : TaskCommand
     data class DeletedTask(val taskId: Int): TaskCommand
+    data class ToggleSubtask(val id: Int) : TaskCommand
     data class ReorderTasks(val ids: List<Int>) : TaskCommand
 }
 

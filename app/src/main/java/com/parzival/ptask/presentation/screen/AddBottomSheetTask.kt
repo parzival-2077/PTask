@@ -1,5 +1,11 @@
 package com.parzival.ptask.presentation.screen
 
+import android.R.attr.translationY
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +18,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,15 +54,25 @@ import androidx.compose.ui.unit.dp
 import java.util.Calendar
 import java.util.TimeZone
 import com.parzival.ptask.R
+import com.parzival.ptask.domain.Subtask
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.IconButton
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.zIndex
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,7 +82,8 @@ fun AddBottomSheetTask(
     initialTitle: String = "",
     initialDeadline: Long? = null,
     initialHasTime: Boolean = false,
-    onSave: (String, Long?, Boolean) -> Unit,
+    initialSubtasks: List<Subtask> = emptyList(),
+    onSave: (String, Long?, Boolean, List<Subtask>) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -67,14 +92,19 @@ fun AddBottomSheetTask(
     var hasTime by remember(initialHasTime) { mutableStateOf(initialHasTime) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var subtasks by remember(initialSubtasks) { mutableStateOf(initialSubtasks) }
+    var newSubtask by remember { mutableStateOf("") }
+    var nextDraftId by remember { mutableStateOf(-1) }
     val isEditing = initialTitle.isNotEmpty()
     val colors = MaterialTheme.colorScheme
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(
@@ -123,6 +153,72 @@ fun AddBottomSheetTask(
                 disabledIndicatorColor = Color.Transparent
             )
         )
+        Text(
+            text = "Subtasks",
+            style = MaterialTheme.typography.titleMedium
+        )
+        subtasks.forEach { item ->
+            key(item.id) {
+                SubtaskEditorRow(
+                    item = item,
+                    onTitleChange = { value ->
+                        subtasks =
+                            subtasks.map { if (it.id == item.id) it.copy(title = value) else it }
+                    },
+                    onCheckedChange = { checked ->
+                        subtasks =
+                            subtasks.map { if (it.id == item.id) it.copy(isCompleted = checked) else it }
+                    },
+                    onDelete = { subtasks = subtasks.filterNot { it.id == item.id } },
+                    onMove = { direction ->
+                        val from = subtasks.indexOfFirst { it.id == item.id }
+                        val to = from + direction
+                        if (from >= 0 && to in subtasks.indices) {
+                            subtasks = subtasks.toMutableList().apply { add(to, removeAt(from)) }
+                            true
+                        } else false
+                    }
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextField(
+                value = newSubtask,
+                onValueChange = {newSubtask = it},
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(24.dp),
+                label = { Text("Add subtask") },
+                placeholder = { Text("Enter text subtask") },
+                singleLine = true,
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
+                ),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+            )
+//            TextField(
+//                value = newSubtask,
+//                onValueChange = { newSubtask = it },
+//                modifier = Modifier.weight(1f),
+//                singleLine = true,
+//                placeholder = { Text("Add subtask") },
+//                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+//            )
+            IconButton(
+                enabled = newSubtask.isNotBlank(),
+                onClick = {
+                    subtasks = subtasks + Subtask(
+                        id = nextDraftId--,
+                        title = newSubtask.trim().replaceFirstChar { it.titlecase() })
+                    newSubtask = ""
+                }
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.add_24dp),
+                    contentDescription = "Add subtask"
+                )
+            }
+        }
         Text("Deadline", style = MaterialTheme.typography.titleMedium)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -157,10 +253,20 @@ fun AddBottomSheetTask(
         }
         Button(
             onClick = {
-                onSave(title.trim().replaceFirstChar { it.titlecase() }, deadline, hasTime)
+                val items = subtasks.filter { it.title.isNotBlank() }.map {
+                    it.copy(
+                        title = it.title.trim().replaceFirstChar { c -> c.titlecase() })
+                }
+                val pending = newSubtask.trim()
+                onSave(
+                    title.trim().replaceFirstChar { it.titlecase() }, deadline, hasTime,
+                    if (pending.isEmpty()) items else items + Subtask(title = pending.replaceFirstChar { it.titlecase() })
+                )
             },
             enabled = title.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
             shape = RoundedCornerShape(20.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.primary,
@@ -211,6 +317,219 @@ fun AddBottomSheetTask(
 }
 
 @Composable
+private fun SubtaskEditorRow(
+    item: Subtask,
+    onTitleChange: (String) -> Unit,
+    onCheckedChange: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onMove: (Int) -> Boolean
+) {
+    val latestMove by rememberUpdatedState(onMove)
+
+    var rowHeight by remember {
+        mutableStateOf(0)
+    }
+
+    var isDragging by remember {
+        mutableStateOf(false)
+    }
+
+    var dragOffset by remember {
+        mutableStateOf(0f)
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (isDragging) 1.03f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "SubtaskScale"
+    )
+
+    val animatedOffset by animateFloatAsState(
+        targetValue = if (isDragging) dragOffset else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "SubtaskOffset"
+    )
+
+    val colors = MaterialTheme.colorScheme
+
+    val shape = RoundedCornerShape(24.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged {
+                rowHeight = it.height
+            }
+            .zIndex(if (isDragging) 10f else 0f)
+            .graphicsLayer {
+                translationY = if (isDragging) {
+                    dragOffset
+                } else {
+                    animatedOffset
+                }
+
+                scaleX = scale
+                scaleY = scale
+            }
+            .shadow(
+                elevation = if (isDragging) 8.dp else 0.dp,
+                shape = shape
+            )
+            .clip(shape)
+            .background(
+                if (isDragging) {
+                    colors.secondaryContainer
+                } else {
+                    Color.Transparent
+                }
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .toggleable(
+                    value = item.isCompleted,
+                    role = Role.Checkbox,
+                    onValueChange = onCheckedChange
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (item.isCompleted) {
+                        R.drawable.check_24dp
+                    } else {
+                        R.drawable.circle_24dp
+                    }
+                ),
+                contentDescription = null,
+                tint = if (item.isCompleted) {
+                    colors.primary
+                } else {
+                    colors.onSurfaceVariant
+                },
+                modifier = Modifier.size(24.dp)
+            )
+        }
+
+        // Название подзадачи
+
+        TextField(
+            value = item.title,
+            onValueChange = onTitleChange,
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(24.dp),
+            singleLine = true,
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent
+            )
+        )
+
+        // Удаление подзадачи
+
+        IconButton(onClick = onDelete) {
+            Icon(
+                painter = painterResource(
+                    R.drawable.delete_24dp
+                ),
+                contentDescription = "Delete subtask"
+            )
+        }
+
+        // Перетаскивание подзадачи
+
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(
+                            "Move subtask up"
+                        ) {
+                            latestMove(-1)
+                        },
+                        CustomAccessibilityAction(
+                            "Move subtask down"
+                        ) {
+                            latestMove(1)
+                        }
+                    )
+                }
+                .pointerInput(item.id) {
+
+                    detectDragGestures(
+                        onDragStart = {
+                            isDragging = true
+                            dragOffset = 0f
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            dragOffset = 0f
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                            dragOffset = 0f
+                        }
+                    ) { change, amount ->
+
+                        change.consume()
+
+                        dragOffset += amount.y
+
+                        val step = (
+                                rowHeight.toFloat() +
+                                        16.dp.toPx()
+                                ).coerceAtLeast(
+                                48.dp.toPx()
+                            )
+
+                        val threshold = step / 2f
+
+                        if (dragOffset > threshold) {
+
+                            if (latestMove(1)) {
+                                dragOffset -= step
+                            } else {
+                                dragOffset = threshold
+                            }
+
+                        } else if (dragOffset < -threshold) {
+
+                            if (latestMove(-1)) {
+                                dragOffset += step
+                            } else {
+                                dragOffset = -threshold
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(
+                    R.drawable.drag_indicator_24dp
+                ),
+                contentDescription = "Drag to reorder subtask",
+                tint = if (isDragging) {
+                    colors.onSecondaryContainer
+                } else {
+                    colors.onSurfaceVariant
+                }
+            )
+        }
+    }
+}
+
+@Composable
 private fun DeadlineTile(
     modifier: Modifier = Modifier,
     label: String,
@@ -231,9 +550,19 @@ private fun DeadlineTile(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Text(value, style = MaterialTheme.typography.titleMedium)
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium
+            )
         }
     }
 }
@@ -251,13 +580,15 @@ private fun TaskDatePickerDialog(
             initialTimestamp?.let { timeInMillis = it }
         }
     }
-    // DatePicker stores calendar dates at midnight UTC, not local midnight.
+
     val utc = TimeZone.getTimeZone("UTC")
     val initialDate = remember(local) {
         Calendar.getInstance(utc).apply {
             clear()
-            set(local.get(Calendar.YEAR), local.get(Calendar.MONTH),
-                local.get(Calendar.DAY_OF_MONTH))
+            set(
+                local.get(Calendar.YEAR), local.get(Calendar.MONTH),
+                local.get(Calendar.DAY_OF_MONTH)
+            )
         }.timeInMillis
     }
     val state = rememberDatePickerState(initialSelectedDateMillis = initialDate)
@@ -335,345 +666,11 @@ private fun TaskTimePickerDialog(
         },
         dismissButton = {
             Row {
-                if (hasTime) TextButton(onClick = onClear) { Text("Clear") }
+                if (hasTime) {
+                    TextButton(onClick = onClear) { Text("Clear") }
+                }
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         }
     )
 }
-
-
-//package com.parzival.ptask.presentation.screen
-//
-//import androidx.compose.foundation.clickable
-//import androidx.compose.foundation.layout.Arrangement
-//import androidx.compose.foundation.layout.Box
-//import androidx.compose.foundation.layout.Column
-//import androidx.compose.foundation.layout.Row
-//import androidx.compose.foundation.layout.Spacer
-//import androidx.compose.foundation.layout.fillMaxWidth
-//import androidx.compose.foundation.layout.height
-//import androidx.compose.foundation.layout.offset
-//import androidx.compose.foundation.layout.padding
-//import androidx.compose.foundation.layout.size
-//import androidx.compose.foundation.layout.width
-//import androidx.compose.foundation.shape.RoundedCornerShape
-//import androidx.compose.foundation.text.KeyboardOptions
-//import androidx.compose.material3.AlertDialog
-//import androidx.compose.material3.Button
-//import androidx.compose.material3.ButtonDefaults
-//import androidx.compose.material3.Checkbox
-//import androidx.compose.material3.DatePicker
-//import androidx.compose.material3.DatePickerDialog
-//import androidx.compose.material3.ExperimentalMaterial3Api
-//import androidx.compose.material3.HorizontalDivider
-//import androidx.compose.material3.Icon
-//import androidx.compose.material3.IconButton
-//import androidx.compose.material3.MaterialTheme
-//import androidx.compose.material3.OutlinedButton
-//import androidx.compose.material3.OutlinedTextField
-//import androidx.compose.material3.Snackbar
-//import androidx.compose.material3.Surface
-//import androidx.compose.material3.Text
-//import androidx.compose.material3.TextButton
-//import androidx.compose.material3.TimePicker
-//import androidx.compose.material3.rememberDatePickerState
-//import androidx.compose.material3.rememberTimePickerState
-//import androidx.compose.runtime.Composable
-//import androidx.compose.runtime.getValue
-//import androidx.compose.runtime.mutableStateOf
-//import androidx.compose.runtime.remember
-//import androidx.compose.runtime.setValue
-//import androidx.compose.ui.Alignment
-//import androidx.compose.ui.Modifier
-//import androidx.compose.ui.res.painterResource
-//import androidx.compose.ui.text.font.FontWeight
-//import androidx.compose.ui.text.input.KeyboardCapitalization
-//import androidx.compose.ui.unit.dp
-//import androidx.compose.ui.unit.sp
-//import java.util.Calendar
-//import com.parzival.ptask.R
-//
-//@Composable
-//fun AddBottomSheetTask(
-//    initialTitle: String = "",
-//    initialDeadline: Long? = null,
-//    initialHasTime: Boolean = false,
-//    onSave: (String, Long?, Boolean) -> Unit,
-//    onDelete:() -> Unit,
-//    onDismiss: () -> Unit
-//) {
-//    var title by remember { mutableStateOf(initialTitle) }
-//    var deadline by remember { mutableStateOf(initialDeadline) }
-//    var hasTime by remember {mutableStateOf(initialHasTime)}
-//    var showDateTimePicker by remember { mutableStateOf(false) }
-//
-//
-//    Surface(
-//        modifier = Modifier.fillMaxWidth(),
-//        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-//        color = MaterialTheme.colorScheme.surface,
-//        tonalElevation = 3.dp
-//    ) {
-//        Column(
-//            modifier = Modifier
-//                .fillMaxWidth()
-//                .padding(24.dp)
-//        ) {
-//            Row(
-//                horizontalArrangement = Arrangement.SpaceBetween,
-//                verticalAlignment = Alignment.Top,
-//                modifier = Modifier.fillMaxWidth()
-//            ) {
-//                Text(
-//                    text = if (initialTitle.isNotEmpty()) "Edit Task" else "Create New Task",
-//                    style = MaterialTheme.typography.headlineSmall,
-//                    fontWeight = FontWeight.Bold,
-//                    color = MaterialTheme.colorScheme.primary,
-//
-//                )
-//                IconButton(
-//                    onClick = { onDelete() },
-//                    enabled = initialTitle.isNotEmpty(),
-//                    modifier = Modifier
-//                        .size(32.dp)
-//                        .offset(y = (-1).dp)
-//                ){
-//                    Icon(
-//                        painter = painterResource(R.drawable.delete_24dp),
-//                        contentDescription = "Delete task"
-//
-//                    )
-//                }
-//            }
-//            Text(
-//                text = if(initialTitle.isNotEmpty()) "Make changes to your task" else "Add a new task to your list",
-//                style = MaterialTheme.typography.bodyMedium,
-//                color = MaterialTheme.colorScheme.onSurfaceVariant,
-//                modifier = Modifier.padding(bottom = 24.dp)
-//            )
-//
-//            OutlinedTextField(
-//                value = title,
-//                onValueChange = { title = it },
-//                label = { Text("Task title") },
-//                placeholder = { Text("Enter task name") },
-//                modifier = Modifier.fillMaxWidth(),
-//                shape = RoundedCornerShape(12.dp),
-//                singleLine = true,
-//                keyboardOptions = KeyboardOptions(
-//                    capitalization = KeyboardCapitalization.Sentences
-//                )
-//            )
-//
-//            Spacer(modifier = Modifier.height(16.dp))
-//
-//            OutlinedButton(
-//                onClick = { showDateTimePicker = true },
-//                modifier = Modifier.fillMaxWidth(),
-//                shape = RoundedCornerShape(12.dp)
-//            ) {
-//                Text(
-//                    text = if (deadline != null)
-//                        DateFormatter.formatTimestamp(deadline)
-//                    else
-//                        "Add deadline"
-//                )
-//            }
-//            if (deadline != null) {
-//                Spacer(modifier = Modifier.height(8.dp))
-//                TextButton(
-//                    onClick = { deadline = null
-//                        hasTime = false },
-//                    modifier = Modifier.fillMaxWidth()
-//                ) {
-//                    Text(
-//                        text = "Clear deadline",
-//                        color = MaterialTheme.colorScheme.error,
-//                        fontSize = 12.sp
-//                    )
-//                }
-//            }
-//            Spacer(modifier = Modifier.height(24.dp))
-//
-//            Row(
-//                modifier = Modifier.fillMaxWidth(),
-//                horizontalArrangement = Arrangement.spacedBy(12.dp)
-//            ) {
-//                OutlinedButton(
-//                    onClick = onDismiss,
-//                    modifier = Modifier.weight(1f),
-//                    colors = ButtonDefaults.outlinedButtonColors(
-//                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-//                    )
-//                ) {
-//                    Text(
-//                        text = "Cancel",
-//                        style = MaterialTheme.typography.labelLarge,
-//                        modifier = Modifier.padding(4.dp)
-//                    )
-//                }
-//
-//                Button(
-//                    onClick = { onSave(title, deadline, hasTime) },
-//                    enabled = title.isNotBlank(),
-//                    modifier = Modifier.weight(1f),
-//                    shape = RoundedCornerShape(12.dp),
-//                    colors = ButtonDefaults.buttonColors(
-//                        containerColor = MaterialTheme.colorScheme.primary,
-//                        contentColor = MaterialTheme.colorScheme.onPrimary
-//                    )
-//                ) {
-//                    Text(
-//                        text = if (initialTitle.isNotEmpty()) "Update" else "Create",
-//                        style = MaterialTheme.typography.labelLarge,
-//                        fontWeight = FontWeight.Medium,
-//                        modifier = Modifier.padding(4.dp)
-//                    )
-//                }
-//            }
-//        }
-//    }
-//
-//    if (showDateTimePicker) {
-//        DateTimePickerDialog(
-//            initialTimestamp = deadline,
-//            initialHasTime = hasTime,
-//            onConfirm = { selectedTimestamp, selectedHasTime ->
-//                deadline = selectedTimestamp
-//                hasTime = selectedHasTime
-//                showDateTimePicker = false
-//            },
-//            onDismiss = { showDateTimePicker = false }
-//        )
-//    }
-//
-//}
-//
-//
-//
-//@OptIn(ExperimentalMaterial3Api::class)
-//@Composable
-//fun DateTimePickerDialog(
-//    initialTimestamp: Long?,
-//    initialHasTime: Boolean,
-//    onConfirm: (Long, Boolean) -> Unit,
-//    onDismiss: () -> Unit
-//) {
-//    val calendar = remember {
-//        Calendar.getInstance().apply {
-//            initialTimestamp?.let { timeInMillis = it }
-//        }
-//    }
-//
-//    var hasTime by remember { mutableStateOf(initialHasTime) }
-//
-//    val datePickerState = rememberDatePickerState(
-//        initialSelectedDateMillis = calendar.timeInMillis
-//    )
-//
-//    val timePickerState = rememberTimePickerState(
-//        initialHour = calendar.get(Calendar.HOUR_OF_DAY),
-//        initialMinute = calendar.get(Calendar.MINUTE),
-//        is24Hour = true
-//    )
-//
-//    var showTimePicker by remember { mutableStateOf(false) }
-//
-//    if (showTimePicker) {
-//        AlertDialog(
-//            onDismissRequest = { showTimePicker = false },
-//            title = { Text("Select time") },
-//            text = {
-//                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-//                    TimePicker(state = timePickerState)
-//                }
-//            },
-//            confirmButton = {
-//                TextButton(onClick = {
-//                    hasTime = true
-//                    showTimePicker = false
-//                }) { Text("OK") }
-//            },
-//            dismissButton = {
-//                Row {
-//                    if (hasTime) {
-//                        TextButton(onClick = {
-//                            hasTime = false
-//                            showTimePicker = false
-//                        }) { Text("Clear") }
-//                    }
-//                    TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
-//                }
-//            }
-//        )
-//    } else {
-//        DatePickerDialog(
-//            onDismissRequest = onDismiss,
-//            confirmButton = {
-//                TextButton(onClick = {
-//                    val dateMillis = datePickerState.selectedDateMillis
-//                        ?: calendar.timeInMillis
-//
-//                    val result = Calendar.getInstance().apply {
-//                        timeInMillis = dateMillis
-//                        if (hasTime) {
-//                            set(Calendar.HOUR_OF_DAY, timePickerState.hour)
-//                            set(Calendar.MINUTE, timePickerState.minute)
-//                        } else {
-//                            set(Calendar.HOUR_OF_DAY, 0)
-//                            set(Calendar.MINUTE, 0)
-//                        }
-//                        set(Calendar.SECOND, 0)
-//                        set(Calendar.MILLISECOND, 0)
-//                    }
-//                    onConfirm(result.timeInMillis, hasTime)
-//                }) { Text("Confirm") }
-//            },
-//            dismissButton = {
-//                TextButton(onClick = onDismiss) { Text("Cancel") }
-//            }
-//        ) {
-//            Column {
-//                DatePicker(
-//                    state = datePickerState,
-//                    showModeToggle = false,
-//                    title = null,
-//                    headline = null
-//                )
-//                HorizontalDivider()
-//                Row(
-//                    modifier = Modifier
-//                        .fillMaxWidth()
-//                        .clickable { showTimePicker = true }
-//                        .padding(horizontal = 24.dp, vertical = 16.dp),
-//                    verticalAlignment = Alignment.CenterVertically
-//                ) {
-//                    Icon(
-//                        painter = painterResource(R.drawable.time_24dp),
-//                        contentDescription = null,
-//                        tint = MaterialTheme.colorScheme.onSurface
-//                    )
-//                    Spacer(Modifier.width(16.dp))
-//                    Text(
-//                        text = "Select time",
-//                        style = MaterialTheme.typography.bodyLarge,
-//                        fontWeight = FontWeight.Medium,
-//                        color = MaterialTheme.colorScheme.onSurface
-//                    )
-//                    if (hasTime) {
-//                        Spacer(Modifier.weight(1f))
-//                        Text(
-//                            text = "%02d:%02d".format(
-//                                timePickerState.hour,
-//                                timePickerState.minute
-//                            ),
-//                            style = MaterialTheme.typography.bodyMedium,
-//                            color = MaterialTheme.colorScheme.onSurface
-//                        )
-//                    }
-//                }
-//            }
-//        }
-//    }
-//}

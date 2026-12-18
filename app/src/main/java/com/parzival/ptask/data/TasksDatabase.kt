@@ -8,12 +8,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [TaskDbModel::class],
-    version = 3,
+    entities = [TaskDbModel::class, SubtaskDbModel::class],
+    version = 4,
     exportSchema = false
 )
 abstract class TasksDatabase : RoomDatabase() {
     abstract fun tasksDao(): TasksDao
+    abstract fun subtasksDao(): SubtasksDao
 
     companion object {
         @Volatile
@@ -53,6 +54,13 @@ abstract class TasksDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS subtasks (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, taskId INTEGER NOT NULL, title TEXT NOT NULL, isCompleted INTEGER NOT NULL, sortOrder INTEGER NOT NULL, FOREIGN KEY(taskId) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_subtasks_taskId ON subtasks(taskId)")
+            }
+        }
+
         fun getInstance(context: Context): TasksDatabase {
             return instance ?: synchronized(LOCK) {
                 instance ?: Room.databaseBuilder(
@@ -60,7 +68,7 @@ abstract class TasksDatabase : RoomDatabase() {
                     TasksDatabase::class.java,
                     "tasks.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }

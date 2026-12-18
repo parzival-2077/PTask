@@ -15,30 +15,19 @@ enum class DeadlineUrgency {
     OVERDUE   // просрочено
 }
 
-fun getDeadlineUrgency(deadline: Long?): DeadlineUrgency {
+fun getDeadlineUrgency(deadline: Long?, nowMillis: Long = System.currentTimeMillis()): DeadlineUrgency {
     if (deadline == null || deadline <= 0) return DeadlineUrgency.NONE
 
-    val now = Calendar.getInstance()
-    val deadlineCal = Calendar.getInstance().apply { timeInMillis = deadline }
-
-    // Сравниваем по календарным дням (без учёта времени)
-    val today = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
-    val deadlineDay = Calendar.getInstance().apply {
-        timeInMillis = deadline
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
-    val diffDays = TimeUnit.MILLISECONDS.toDays(deadlineDay - today).toInt()
-
+    // Preserve the original calendar-day thresholds; compare normalized dates to avoid DST offsets.
+    fun dayNumber(timestamp: Long): Long {
+        val local = Calendar.getInstance().apply { timeInMillis = timestamp }
+        val utc = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+        }
+        return TimeUnit.MILLISECONDS.toDays(utc.timeInMillis)
+    }
+    val diffDays = dayNumber(deadline) - dayNumber(nowMillis)
     return when {
         diffDays < 0 -> DeadlineUrgency.OVERDUE
         diffDays <= 2 -> DeadlineUrgency.URGENT
@@ -70,4 +59,12 @@ fun deadlineColorNight(urgency: DeadlineUrgency): Color = when (urgency) {
     DeadlineUrgency.URGENT  -> Color(0xFFEF9A9A)
     DeadlineUrgency.SOON    -> Color(0xFFFFD54F)
     DeadlineUrgency.NONE    -> Color(0xFFBBBBBB)
+}
+
+data class DeadlineTone(val container: Color, val foreground: Color)
+fun deadlineTone(urgency: DeadlineUrgency, dark: Boolean): DeadlineTone = when (urgency) {
+    DeadlineUrgency.OVERDUE -> if (dark) DeadlineTone(Color(0xFF601410), Color(0xFFFFB4AB)) else DeadlineTone(Color(0xFFFFDAD6), Color(0xFF8C1D18))
+    DeadlineUrgency.URGENT -> if (dark) DeadlineTone(Color(0xFF4F2727), Color(0xFFFFC1BD)) else DeadlineTone(Color(0xFFFFE1DF), Color(0xFF9B2521))
+    DeadlineUrgency.SOON -> if (dark) DeadlineTone(Color(0xFF4A411B), Color(0xFFF4DC8D)) else DeadlineTone(Color(0xFFFFE8A3), Color(0xFF6D5300))
+    DeadlineUrgency.NONE -> if (dark) DeadlineTone(Color(0xFF2B2B2B), Color(0xFFBBBBBB)) else DeadlineTone(Color(0xFFD4D4D4), Color(0xFF666666))
 }

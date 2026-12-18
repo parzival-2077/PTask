@@ -1,47 +1,30 @@
 package com.parzival.ptask.presentation.widgets
 
 import android.content.Context
-import androidx.compose.runtime.Composable
-import androidx.datastore.preferences.core.Preferences
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.currentState
-import androidx.glance.state.GlanceStateDefinition
-import androidx.glance.state.PreferencesGlanceStateDefinition
-import com.parzival.ptask.domain.Task
-import com.parzival.ptask.presentation.widgets.TaskWidgetKeys.Prefs.tasksListPK
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
-
+import com.parzival.ptask.data.TasksRepositoryImpl
+import com.parzival.ptask.settings.SettingsRepository
+import kotlinx.coroutines.flow.first
 
 class TaskWidget : GlanceAppWidget() {
-
-    override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
-
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val tasksFlow = TasksRepositoryImpl.getInstance(context).getAllTasks()
+        val settingsFlow = SettingsRepository(context).settings
+        val initialTasks = tasksFlow.first()
+        val initialSettings = settingsFlow.first()
         provideContent {
-            val prefs = currentState<Preferences>()
-            TaskWidgetContent(prefs)
+            val tasks by tasksFlow.collectAsState(initialTasks)
+            val settings by settingsFlow.collectAsState(initialSettings)
+            TaskWidgetContent(tasks, settings.widgetHighlight)
         }
     }
 }
 
 class TaskWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TaskWidget()
-}
-
-suspend fun GlanceAppWidgetManager.syncTasksToWidget(context: Context, tasks: List<Task>) {
-    val ids = getGlanceIds(TaskWidget::class.java)
-    if (ids.isEmpty()) return
-
-    val serialized = tasks.serialize()
-    ids.forEach { glanceId ->
-        updateAppWidgetState(context, glanceId) { prefs ->
-            prefs[tasksListPK] = serialized
-        }
-    }
-    TaskWidget().updateAll(context)
 }

@@ -3,10 +3,14 @@ package com.parzival.ptask.presentation.widgets
 
 
 import androidx.compose.runtime.Composable
+import com.parzival.ptask.domain.Task
+import com.parzival.ptask.settings.*
+import com.parzival.ptask.presentation.screen.DeadlineUrgency
+import com.parzival.ptask.presentation.screen.deadlineTone
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
@@ -40,13 +44,10 @@ import com.parzival.ptask.presentation.screen.DateFormatter
 import com.parzival.ptask.presentation.screen.deadlineColorDay
 import com.parzival.ptask.presentation.screen.deadlineColorNight
 import com.parzival.ptask.presentation.screen.getDeadlineUrgency
-import com.parzival.ptask.presentation.widgets.TaskWidgetKeys.Prefs.tasksListPK
 import com.parzival.ptask.presentation.widgets.TaskWidgetKeys.taskIdParam
 
 @Composable
-fun TaskWidgetContent(prefs: Preferences) {
-    val tasksRaw = prefs[tasksListPK].orEmpty()
-    val allTasks = tasksRaw.deserializeTasks()
+fun TaskWidgetContent(allTasks: List<Task>, highlight: DeadlineHighlightMode) {
     val activeTasks = allTasks.filter { !it.isCompleted }
 
     Column(
@@ -64,7 +65,12 @@ fun TaskWidgetContent(prefs: Preferences) {
         ) {
             Text(
                 text = "PTask",
-                modifier = GlanceModifier.defaultWeight(),
+                modifier = GlanceModifier
+                    .defaultWeight(),
+//                    .clickable(
+//                        onClick = actionStartActivity<MainActivity>(
+//                            parameters = actionParametersOf(ActionParameters.Key<Boolean>("open_add_task") to false)
+//                    )),
                 style = TextStyle(
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -132,50 +138,114 @@ fun TaskWidgetContent(prefs: Preferences) {
             LazyColumn(
                 modifier = GlanceModifier.fillMaxSize()
             ) {
-                items(activeTasks) { task ->
-                    Row(
+                items(activeTasks, itemId = { it.id.toLong() }) { task ->
+                    val subtasksCount = task.subtasks.count()
+                    val urgency = getDeadlineUrgency(task.deadline)
+                    val day = deadlineTone(urgency, false)
+                    val night = deadlineTone(urgency, true)
+                    val full = highlight == DeadlineHighlightMode.FULL_CARD && urgency != DeadlineUrgency.NONE
+                    Box(
                         modifier = GlanceModifier
                             .fillMaxWidth()
-                            .padding(vertical = 2.dp)
-                            .clickable(
-                                actionStartActivity<MainActivity>(
-                                    parameters = actionParametersOf(taskIdParam to task.id)
-                                )
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(bottom = 4.dp)
                     ) {
-                        Image(
-                            provider = ImageProvider(R.drawable.circle_24dp),
-                            contentDescription = null,
-                            modifier = GlanceModifier.size(18.dp),
-                            colorFilter = androidx.glance.ColorFilter.tint(
-                                ColorProvider(day = Color(0xFF666666), night = Color(0xFFBBBBBB))
-                            )
-                        )
-                        Spacer(GlanceModifier.size(8.dp))
-                        Column {
-                            Text(
-                                text = task.title,
-                                maxLines = 1,
-                                style = TextStyle(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp,
-                                    color = ColorProvider(day = Color(0xFF1C1B1F), night = Color(0xFFE3E4E0))
+
+                        Row(
+                            modifier = GlanceModifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (full) GlanceModifier.cornerRadius(8.dp).background(
+                                        ColorProvider(
+                                            day = day.container,
+                                            night = night.container
+                                        )
+                                    ) else GlanceModifier
+                                )
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                provider = ImageProvider(R.drawable.circle_24dp),
+                                contentDescription = "Complete task",
+                                modifier = GlanceModifier.size(18.dp).clickable(
+                                    onClick = actionRunCallback<CompleteTaskAction>(
+                                        parameters = actionParametersOf(taskIdParam to task.id)
+                                    )
+                                ),
+                                colorFilter = androidx.glance.ColorFilter.tint(
+                                    ColorProvider(
+                                        day = Color(0xFF666666),
+                                        night = Color(0xFFBBBBBB)
+                                    )
                                 )
                             )
-                            task.deadline?.let { deadline ->
-                                val urgency = getDeadlineUrgency(deadline)
+                            Spacer(GlanceModifier.size(8.dp))
+                            Column(
+                                modifier = GlanceModifier.defaultWeight().clickable(
+                                    actionStartActivity<MainActivity>(
+                                        parameters = actionParametersOf(taskIdParam to task.id)
+                                    )
+                                )
+                            ) {
                                 Text(
-                                    text = DateFormatter.formatTimestamp(deadline, task.hasTime),
+                                    text = task.title,
                                     maxLines = 1,
                                     style = TextStyle(
-                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
                                         color = ColorProvider(
-                                            day = deadlineColorDay(urgency),
-                                            night = deadlineColorNight(urgency)
+                                            day = Color(0xFF1C1B1F),
+                                            night = Color(0xFFE3E4E0)
                                         )
                                     )
                                 )
+                                task.deadline?.let { deadline ->
+                                    val urgency = getDeadlineUrgency(deadline)
+                                    Text(
+                                        text = DateFormatter.formatTimestamp(
+                                            deadline,
+                                            task.hasTime
+                                        ),
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            fontSize = 12.sp,
+                                            color = ColorProvider(
+                                                day = when (highlight) {
+                                                    DeadlineHighlightMode.NONE -> Color(0xFF666666)
+                                                    DeadlineHighlightMode.DATE_ONLY -> deadlineColorDay(
+                                                        urgency
+                                                    )
+
+                                                    DeadlineHighlightMode.FULL_CARD -> day.foreground
+                                                },
+                                                night = when (highlight) {
+                                                    DeadlineHighlightMode.NONE -> Color(0xFFBBBBBB)
+                                                    DeadlineHighlightMode.DATE_ONLY -> deadlineColorNight(
+                                                        urgency
+                                                    )
+
+                                                    DeadlineHighlightMode.FULL_CARD -> night.foreground
+                                                }
+                                            )
+                                        )
+                                    )
+                                }
+                                if (task.subtasks.isNotEmpty()) {
+                                    val completed = task.subtasks.count { it.isCompleted }
+                                    val total = task.subtasks.size
+
+                                    Text(
+                                        text = "$completed/$total subtasks",
+                                        style = TextStyle(
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 10.sp,
+                                            color = ColorProvider(
+                                                day = Color(0xFF666666),
+                                                night = Color(0xFFBBBBBB)
+                                            )
+                                        )
+                                    )
+                                }
                             }
                         }
                     }

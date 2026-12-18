@@ -6,7 +6,8 @@ class AddTaskUseCase (
     suspend operator fun invoke(
         title: String,
         deadline: Long?,
-        hasTime: Boolean
+        hasTime: Boolean,
+        subtasks: List<Subtask> = emptyList()
     ) {
         repository.addTask(
             title = title.trim().replaceFirstChar {
@@ -14,7 +15,8 @@ class AddTaskUseCase (
             },
             isCompleted = false,
             deadline = deadline,
-            hasTime = hasTime
+            hasTime = hasTime,
+            subtasks = subtasks
         )
     }
 }
